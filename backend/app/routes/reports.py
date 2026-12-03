@@ -8,6 +8,7 @@ from app.models.schemas import (
 )
 from app.services.report_service import report_service
 from app.services.firebase_service import firebase_service
+from app.services.email_service import email_service
 from app.dependencies.auth import get_current_user
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
@@ -51,7 +52,39 @@ async def create_report(
         image_url=req.image_url
     )
 
+    # Notify all representatives in the department
+    await _notify_department_reps(report_data)
+
     return report_service.get_report_details(report_data["id"])
+
+
+async def _notify_department_reps(report_data: Dict[str, Any]) -> None:
+    """Best-effort email notification to all reps assigned to a routed report's department."""
+    college_id = report_data.get("college_id", "")
+    department_id = report_data.get("department_id", "")
+    college = firebase_service.get_doc("colleges", college_id)
+    department = firebase_service.get_doc("departments", department_id)
+    college_name = college.get("name", "your college") if college else "your college"
+    department_name = department.get("name", "General Department") if department else "General Department"
+
+    reps = firebase_service.query("profiles", [
+        ("college_id", "==", college_id),
+        ("role", "==", "rep"),
+        ("department_id", "==", department_id),
+    ])
+    for rep in reps:
+        if rep.get("email"):
+            await email_service.send_report_notification(
+                recipient_email=rep["email"],
+                recipient_name=rep.get("full_name", "Department Representative"),
+                college_name=college_name,
+                department_name=department_name,
+                report_id=report_data["id"],
+                title=report_data.get("title", "Campus issue"),
+                description=report_data.get("description", ""),
+                status=report_data.get("status", "OPEN"),
+                created_at=report_data.get("created_at", ""),
+            )
 
 
 @router.get("", response_model=List[ReportResponse])

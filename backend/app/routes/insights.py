@@ -36,6 +36,7 @@ async def get_overview_stats(current_user: Dict[str, Any] = Depends(require_admi
         "report_stats": insights_service.report_stats(college_id),
         "top_issues": insights_service.top_issues(college_id, days=7),
         "trending_questions": insights_service.trending_questions(college_id, days=7),
-        "teacher_mentions": insights_service.teacher_mentions(college_id, days=14)
+        "teacher_mentions": insights_service.teacher_mentions(college_id, days=14),
+        "recent_reports": insights_service.recent_reports(college_id, limit=50)
     }
 

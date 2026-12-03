@@ -157,6 +157,98 @@ class EmailService:
 
         return False
 
+    async def send_report_notification(
+        self,
+        recipient_email: str,
+        recipient_name: str,
+        college_name: str,
+        department_name: str,
+        report_id: str,
+        title: str,
+        description: str,
+        status: str,
+        created_at: str,
+    ) -> bool:
+        """Notify an assigned department representative when a report is routed to their department."""
+        recipient_email = recipient_email.lower().strip()
+        if not recipient_email:
+            return False
+
+        safe_title = (title or "Campus issue").strip()
+        safe_description = (description or "No description provided").strip()
+        subject = f"New CampusFix report: {safe_title}"
+
+        html_content = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <h2 style="color: #1e3a8a; margin-top: 0;">New issue reported</h2>
+            <p style="color: #475569; font-size: 15px;">Hello <strong>{recipient_name or 'Department Representative'}</strong>,</p>
+            <p style="color: #475569; font-size: 15px;">A student has reported an issue to <strong>{department_name}</strong> at <strong>{college_name}</strong>.</p>
+            <div style="background-color: #f8fafc; border-radius: 6px; padding: 16px; margin: 16px 0;">
+                <p style="margin: 0 0 8px;"><strong>Report:</strong> {safe_title}</p>
+                <p style="margin: 0 0 8px;"><strong>Report ID:</strong> {report_id}</p>
+                <p style="margin: 0 0 8px;"><strong>Status:</strong> {status}</p>
+                <p style="margin: 0 0 8px;"><strong>Reported:</strong> {created_at}</p>
+                <p style="margin: 8px 0 0;"><strong>Description:</strong><br />{safe_description}</p>
+            </div>
+            <p style="color: #64748b; font-size: 13px;">Please sign in to CampusFix to review and update this report.</p>
+        </div>
+        """
+
+        is_test_email = any(kw in recipient_email for kw in ["test", "mock", "aarav", "example"])
+        if is_test_email:
+            logger.info("[TEST NOTIFICATION] Skipped Resend email for test address: %s", recipient_email)
+            print(f"[CAMPUSFIX TEST REPORT NOTIFICATION] (Mocked) Target: {recipient_email} | {safe_title}", flush=True)
+            return True
+
+        if settings.RESEND_API_KEY and not settings.RESEND_API_KEY.startswith("re_placeholder"):
+            try:
+                params = {
+                    "from": settings.RESEND_FROM_EMAIL,
+                    "to": [recipient_email],
+                    "subject": subject,
+                    "html": html_content,
+                }
+                result = resend.Emails.send(params)
+                logger.info("Sent Resend report notification to %s, id: %s", recipient_email, result.get("id") if isinstance(result, dict) else result)
+                print(f"[CAMPUSFIX REPORT NOTIFICATION] Email sent to {recipient_email}", flush=True)
+                return True
+            except Exception as exc:
+                err_str = str(exc)
+                logger.warning("Direct Resend report notification to %s failed: %s", recipient_email, err_str)
+                if "only send testing emails to your own email address" in err_str:
+                    try:
+                        owner_email = ""
+                        if "(" in err_str and ")" in err_str:
+                            extracted = err_str.split("(")[1].split(")")[0].strip()
+                            if "@" in extracted:
+                                owner_email = extracted
+                        if not owner_email:
+                            raise RuntimeError("Resend did not return an allowed testing-domain recipient")
+
+                        fallback_params = {
+                            "from": settings.RESEND_FROM_EMAIL,
+                            "to": [owner_email],
+                            "subject": f"[{recipient_email}] {subject}",
+                            "html": f"""
+                            <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                                <h2 style="color: #1e3a8a; margin-top: 0;">CampusFix Report Notification (Testing Forward)</h2>
+                                <p style="color: #475569; font-size: 14px;">This report notification was requested for: <strong>{recipient_email}</strong>.</p>
+                                {html_content}
+                            </div>
+                            """,
+                        }
+                        result = resend.Emails.send(fallback_params)
+                        logger.info("Forwarded report notification to Resend owner %s, id: %s", owner_email, result.get("id") if isinstance(result, dict) else result)
+                        print(f"[CAMPUSFIX REPORT NOTIFICATION] Email sent to {owner_email} for target {recipient_email}", flush=True)
+                        return True
+                    except Exception as fallback_exc:
+                        logger.error("Fallback Resend report notification failed: %s", fallback_exc)
+                return False
+
+        logger.info("[DEV MODE] Resend API key not configured. Report notification for %s: %s", recipient_email, safe_title)
+        print(f"[CAMPUSFIX REPORT NOTIFICATION] Target: {recipient_email} | {safe_title}", flush=True)
+        return True
+
 
 email_service = EmailService()
 

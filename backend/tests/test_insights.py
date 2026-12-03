@@ -5,6 +5,29 @@ from app.services.firebase_service import firebase_service
 from app.utils.pseudonym import generate_author_hash
 
 
+def test_recent_reports_are_college_scoped():
+    college_a = f"col_overview_a_{int(time.time())}"
+    college_b = f"col_overview_b_{int(time.time())}"
+
+    firebase_service.set_doc("departments", "dept_scope_a", {
+        "id": "dept_scope_a", "college_id": college_a, "name": "Infrastructure"
+    })
+    firebase_service.set_doc("reports", "rep_scope_a", {
+        "id": "rep_scope_a", "college_id": college_a, "department_id": "dept_scope_a",
+        "title": "Water issue", "description": "Water cooler leak", "status": "OPEN",
+        "created_at": "2026-12-02T10:00:00Z"
+    })
+    firebase_service.set_doc("reports", "rep_scope_b", {
+        "id": "rep_scope_b", "college_id": college_b, "department_id": "dept_scope_a",
+        "title": "Other college issue", "description": "Should not appear", "status": "RESOLVED",
+        "created_at": "2026-12-02T11:00:00Z"
+    })
+
+    reports = insights_service.recent_reports(college_a)
+    assert [r["id"] for r in reports] == ["rep_scope_a"]
+    assert reports[0]["department"] == "Infrastructure"
+
+
 def test_author_hash_privacy():
     # Author hash must be consistent for same user in college but non-reversible
     h1 = generate_author_hash("user_123", "col_bpit")

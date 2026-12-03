@@ -15,6 +15,7 @@ import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { FormattedText } from '../../components/FormattedText';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBadge } from '../../components/StatusBadge';
 
 export default function AdminDashboardScreen() {
   const [statsData, setStatsData] = useState<{
@@ -22,6 +23,7 @@ export default function AdminDashboardScreen() {
     top_issues: Array<{ issue: string; count: number }>;
     trending_questions: Array<{ topic: string; question_count: number }>;
     teacher_mentions: Array<{ teacher_name: string; distinct_student_mentions: number; disclaimer: string }>;
+    recent_reports: Array<{ id: string; title: string; description: string; department: string; status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'REOPENED'; created_at: string; updated_at: string }>;
   } | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -180,6 +182,34 @@ export default function AdminDashboardScreen() {
             ))
           ) : (
             <Text style={styles.emptyText}>No issue trends detected yet.</Text>
+          )}
+        </View>
+
+        {/* Recent Issues Overview Table */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Recent Issues Overview</Text>
+
+          {statsData?.recent_reports && statsData.recent_reports.length > 0 ? (
+            <View style={styles.table}>
+              <View style={styles.tableHeader}>
+                <Text style={styles.tableHeaderText}>Title</Text>
+                <Text style={styles.tableHeaderText}>Department</Text>
+                <Text style={styles.tableHeaderText}>Date</Text>
+                <Text style={styles.tableHeaderText}>Status</Text>
+              </View>
+              {statsData.recent_reports.map((report) => (
+                <View key={report.id} style={styles.tableRow}>
+                  <Text style={styles.tableCell}>{report.title}</Text>
+                  <Text style={styles.tableCell}>{report.department}</Text>
+                  <Text style={styles.tableCell}>{report.created_at ? report.created_at.slice(0, 10) : '-'}</Text>
+                  <View style={styles.tableCell}>
+                    <StatusBadge status={report.status} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.emptyText}>No recent issues reported.</Text>
           )}
         </View>
 
@@ -373,6 +403,37 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.primary,
   },
+  table: {
+    width: '100%',
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  tableHeaderText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  tableCell: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.text,
+  },
   teacherHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -437,6 +498,43 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontStyle: 'italic',
     marginTop: 8,
+  },
+  reportRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  reportMain: {
+    flex: 1,
+  },
+  reportTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  reportDescription: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    lineHeight: 17,
+    marginTop: 3,
+  },
+  reportMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  reportDepartment: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  reportDate: {
+    fontSize: 11,
+    color: Colors.textMuted,
   },
 });
 

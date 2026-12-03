@@ -87,7 +87,24 @@ class ApiService {
     try {
       const res = await fetch(url, { ...options, headers, signal: controller.signal });
       clearTimeout(timeoutId);
-      const data = await res.json();
+
+      const contentType = res.headers.get('content-type') || '';
+      const rawText = await res.text();
+      let data: any;
+
+      if (contentType.includes('application/json')) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error('The server returned invalid JSON. Please try again.');
+        }
+      } else {
+        if (res.status === 404 && rawText.includes('ngrok') && rawText.includes('offline')) {
+          throw new Error('Backend tunnel is offline. Start the backend and ngrok, then restart Expo.');
+        }
+        throw new Error(`Server returned a non-JSON response (${res.status}).`);
+      }
+
       if (!res.ok) {
         throw new Error(data.detail || 'An unexpected error occurred. Please try again.');
       }
@@ -446,6 +463,15 @@ class ApiService {
       top_issues: any[];
       trending_questions: any[];
       teacher_mentions: any[];
+      recent_reports: Array<{
+        id: string;
+        title: string;
+        description: string;
+        department: string;
+        status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'REOPENED';
+        created_at: string;
+        updated_at: string;
+      }>;
     }>('/insights/stats');
   }
 

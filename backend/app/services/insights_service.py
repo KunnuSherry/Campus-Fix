@@ -147,6 +147,28 @@ class InsightsService:
             "by_department": dict(departments)
         }
 
+    def recent_reports(self, college_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+        """Return recent reports for the overview table, scoped to one college."""
+        reports = firebase_service.query("reports", [("college_id", "==", college_id)])
+        reports.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+        departments = {
+            d["id"]: d.get("name", "General Department")
+            for d in firebase_service.query("departments", [("college_id", "==", college_id)])
+        }
+
+        return [
+            {
+                "id": r["id"],
+                "title": r.get("title", "Campus issue"),
+                "description": r.get("description", ""),
+                "department": departments.get(r.get("department_id"), "General Department"),
+                "status": r.get("status", "OPEN"),
+                "created_at": r.get("created_at", ""),
+                "updated_at": r.get("updated_at", r.get("created_at", "")),
+            }
+            for r in reports[:limit]
+        ]
+
     async def answer_insights_query(self, college_id: str, query: str, days: int = 7) -> Dict[str, Any]:
         """
         Answers Admin Insights questions by querying aggregate metrics and anonymized community discussions.
